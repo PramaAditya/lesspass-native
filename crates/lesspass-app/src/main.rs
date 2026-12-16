@@ -19,7 +19,9 @@ use rune::{
 
 const APP_ID: &str = "dev.prama.lesspassnative";
 const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/icon-256.png");
+#[cfg(not(target_os = "macos"))]
 const TRAY_ICON_16_PNG: &[u8] = include_bytes!("../../../assets/icon-16.png");
+#[cfg(not(target_os = "macos"))]
 const TRAY_ICON_32_PNG: &[u8] = include_bytes!("../../../assets/icon-32.png");
 #[cfg(target_os = "macos")]
 const MAC_TRAY_TEMPLATE_PNG: &[u8] = include_bytes!("../../../assets/tray-template.png");

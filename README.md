@@ -1,125 +1,89 @@
 <p align="center">
-  <img src="assets/icon-128.png" width="96" height="96" alt="LessPass Native icon: a white key on a Rust-orange rounded square">
+  <img src="assets/icon-128.png" width="88" height="88" alt="LessPass Native icon: a white key on a Rust-orange rounded square">
 </p>
 
 <h1 align="center">LessPass Native</h1>
 
 <p align="center">
-  <b>Standalone LessPass v2 desktop app for Windows, Linux, and macOS — built with Rune, with a built-in MCP server for AI agents.</b>
+  <b>Derive your LessPass v2 passwords in a native offline desktop app for Windows, Linux, and macOS — with a bundled MCP server for AI agents.</b>
   <br>
-  Deterministic passwords computed locally with PBKDF2-HMAC-SHA256. Nothing stored, nothing synced, nothing sent anywhere.
+  No account, no cloud, no browser extension, no stored vault. Just your site, login, and master password.
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/UI-Rune%20(Rust)-CE422B?style=flat-square" alt="Built with Rune">
+  <img src="https://img.shields.io/badge/UI-Rune%20%28Rust%29-CE422B?style=flat-square" alt="Built with Rune">
   <img src="https://img.shields.io/badge/platforms-Windows%20%7C%20Linux%20%7C%20macOS-blue?style=flat-square" alt="Platforms: Windows, Linux, macOS">
-  <img src="https://img.shields.io/badge/algorithm-LessPass%20v2-blueviolet?style=flat-square" alt="LessPass v2">
-  <img src="https://img.shields.io/badge/MCP-stdio%20server-10b981?style=flat-square" alt="MCP server included">
+  <img src="https://img.shields.io/badge/algorithm-LessPass%20v2-blueviolet?style=flat-square" alt="LessPass v2 compatible">
+  <img src="https://img.shields.io/badge/MCP-stdio%20server-10b981?style=flat-square" alt="MCP stdio server included">
   <img src="https://img.shields.io/badge/license-GPL--3.0-blue?style=flat-square" alt="GPL-3.0 License">
 </p>
 
 <p align="center">
-  <img src="assets/screenshot.png" width="460" alt="LessPass Native window showing a generated password for example.org">
+  <img src="assets/screenshot.png" width="430" alt="LessPass Native window showing a generated password for example.org">
 </p>
+
+<br>
 
 ---
 
-## What it is
+## You know the master password. Do you remember the recipe?
 
-LessPass Native is a small, native desktop companion to [LessPass](https://github.com/lesspass/lesspass): type your site, login, and master password, and it derives the same deterministic password the LessPass v2 algorithm produces everywhere else. No browser extension, no toolbar popup, no cloud, no account.
+You are on a fresh laptop, or a borrowed machine, or a machine where the browser extension is no longer installed. LessPass needs four things: the site, the login, your master password — and the exact settings you chose years ago. Was the length 14 or 16? Was the counter still 1? Did you turn symbols off?
 
-It ships as one workspace with three pieces:
+One wrong toggle produces a different password, and because LessPass stores nothing, there is no reset email waiting to rescue you.
 
-| Piece | What it does |
-| :--- | :--- |
-| **`lesspass-native`** | The Rune desktop app (Windows, Linux, macOS) with keyboard-first form, length/counter steppers, character-class toggles, master-password reveal, and secure clipboard copy. |
-| **`lesspass-mcp`** | A dependency-light stdio Model Context Protocol (MCP) server exposing `generate_password` and `algorithm_info` so AI agents can derive LessPass passwords on request. |
-| **`lesspass-core`** | Pure-Rust LessPass v2 implementation (PBKDF2-HMAC-SHA256 + arbitrary-precision entropy division), shared by the app and MCP server. |
+**LessPass Native turns that recipe into the same password every time, entirely on your machine.**
 
-## Features
+```mermaid
+flowchart LR
+    A["Site + Login + Master password + Options"] --> B["PBKDF2-HMAC-SHA256 (100,000 iterations)"]
+    B --> C["Deterministic entropy division"]
+    C --> D["Password + auto-clearing copy"]
+```
 
-- **Native Rune UI** — GPU-rendered Rust app that builds for Windows, Linux, and macOS from the same source, with built-in accessibility and headless snapshot tooling.
-- **Byte-for-byte LessPass v2** — PBKDF2-HMAC-SHA256, `100,000` iterations, `32`-byte key, salt `site + login + lowercase_hex(counter)`, and the official character sets. Tested against reference vectors from `lesspass/lesspass`.
-- **Everything you need on screen** — Site, Login, Master password (masked, reveal toggle), length `6–35`, counter, and `Lowercase`, `Uppercase`, `Digits`, `Symbols` toggles. `Enter` generates; `Tab` walks the controls.
-- **Secrets stay local** — nothing is written to disk or the network. The master password is never persisted. Copying uses Rune's secret clipboard write, which clears the password from the clipboard after 30 seconds if it is still unchanged.
-- **MCP support** — run the bundled `lesspass-mcp` binary as an MCP stdio server. Two tools: `generate_password` (all LessPass options, defaults `length=16`, `counter=1`, all classes on) and `algorithm_info`.
-- **Zero telemetry** — no analytics, no update pings, no network code in any crate.
+- **Compatible by construction:** pure-Rust PBKDF2-HMAC-SHA256, the official LessPass v2 character sets, and reference vectors from `lesspass/lesspass` checked in the test suite.
+- **Offline by design:** nothing in the app talks to the network — no telemetry, no update check, no sync, no saved profiles or master password. Copying uses Rune's secret clipboard write, which clears the password after 30 seconds if unchanged.
+- **Native across desktops:** Windows taskbar icon, tray menu, and Win32 menu bar; macOS Dock icon, full menu bar, and menu-bar status item; Linux window icon, D-Bus global menu where available, and StatusNotifier tray.
+- **Agent-ready when you want it:** the separate `lesspass-mcp` binary is a stateless stdio MCP server exposing `generate_password` and `algorithm_info`; the master password is passed explicitly per call.
 
-## Desktop integration
+<br>
 
-LessPass Native behaves like a regular native app on all three platforms:
+---
 
-| Platform | What you get |
-| :--- | :--- |
-| **Windows** | Taskbar button and Alt+Tab entry with the Rust-orange key icon (set before the window opens, so it works from `cargo run` too), a Win32 menu bar with **Password** and **File**, and a notification-area tray icon with *Show* / *Quit*. |
-| **macOS** | Regular Dock app with its icon, the native menu bar (standard App/Edit/Window menus plus a **Password** menu), and a menu-bar status item using the tinted key template. |
-| **Linux** | Window icon on X11/Wayland, global menu export over D-Bus where the desktop supports it (KDE Plasma, etc.), and a StatusNotifier tray icon. |
+## Try It in One Command (Zero Config)
 
-Menus and shortcuts:
-
-- **Password › Generate Password** — `Ctrl+Enter` (`⌘↩` on macOS)
-- **Password › Copy Password** — `Shift+Ctrl+C` (`⇧⌘C` on macOS)
-- **File › Quit LessPass Native** — `Ctrl+Q` on Windows/Linux (macOS uses the standard app-menu Quit with `⌘Q`)
-
-The tray/status icon opens/focuses the window on primary click and offers *Show* and *Quit* in its menu. Closing the window still quits the app, so the tray is a quick-access surface while the app runs rather than a background daemon. On Linux without a StatusNotifier host the tray simply reports unavailable and the app keeps running; headless snapshot runs (`--snap`, `--script`, etc.) skip the tray entirely.
-
-## Run from source
-
-Requires Rust (`stable`, edition 2024). First build compiles Rune from its pinned git revision, so give it a few minutes.
+No account, API key, telemetry, or network connection. You need Rust stable; the first build compiles Rune from its pinned git revision, so give it a few minutes.
 
 ```bash
-# Clone
+# 1. Get the source
 git clone https://github.com/PramaAditya/lesspass-native.git
 cd lesspass-native
 
-# Launch the desktop app
+# 2. Open the desktop app (fill the fields, press Enter to generate)
 cargo run -p lesspass-native
 
-# Run the MCP server on stdio
+# 3. Or run the MCP server on stdin/stdout
 cargo run -p lesspass-mcp
 ```
 
-Headless rendering is built into debug builds of the Rune app:
+> Test vector built into the suite: `example.org` + `contact@example.org` + `password` with defaults (length 16, counter 1, all classes) produces `WHLpUL)e00[iHR+w`.
+
+<br>
+
+---
+
+## Use With Your AI Agent (MCP)
+
+The workspace includes `lesspass-mcp`, a stateless Model Context Protocol stdio server.
+
+### 1. Build the server
 
 ```bash
-# Render a deterministic PNG of the filled state (no display server needed)
-cargo run -p lesspass-native -- --snap assets/screenshot.png --scene filled --settle
-
-# Dump the element/accessibility tree
-cargo run -p lesspass-native -- --tree tree.json --scene filled --settle
-```
-
-Scenes: `default`, `filled`, `copied`, `error`.
-
-## Package desktop apps
-
-The repository includes [`rune.toml`](rune.toml) with bundle metadata (app name, bundle id `dev.prama.lesspassnative`, icon, category). With the Rune CLI:
-
-```bash
-cargo install --git https://github.com/anomalyco/rune --rev 6b841d5394d7a07c0e3fc25b37ca02dbd5ee43ec rune-cli
-
-# From the repository root, on each target host:
-rune bundle
-```
-
-`rune bundle` produces native packages on the host OS it runs on:
-
-| Host | Outputs |
-| :--- | :--- |
-| Windows | portable app directory, `.zip`, `.msix` |
-| Linux | FHS directory, `.tar.gz`, `.deb`, `.AppImage` |
-| macOS | `.app`, `.app.zip`, `.dmg` |
-
-Linux runtime needs `libxkbcommon0` and `libwayland-client0` (plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` on X11/software Vulkan setups). The MCP server is a separate binary: build it with `cargo build --release -p lesspass-mcp` and ship `lesspass-mcp` alongside the app.
-
-## Connect an MCP client
-
-Build the server and point any MCP stdio client at the binary:
-
-```bash
+# Builds target/release/lesspass-mcp(.exe)
 cargo build --release -p lesspass-mcp
-# binary: target/release/lesspass-mcp(.exe)
 ```
+
+### 2. Point your MCP client at it
 
 ```json
 {
@@ -131,81 +95,112 @@ cargo build --release -p lesspass-mcp
 }
 ```
 
-### Tools
+The client sees two tools:
 
-| Tool | Arguments | Result |
+| Tool | Inputs | Returns |
 | :--- | :--- | :--- |
-| `generate_password` | `site` (string, required), `login` (string, required, may be empty), `master_password` (string, required), `length` (integer `6–35`, default `16`), `counter` (integer `>= 1`, default `1`), `lowercase` / `uppercase` / `digits` / `symbols` (booleans, default `true`) | Password text in `content[0].text`; validation failures return `isError: true` with a message. |
-| `algorithm_info` | none | JSON description of the KDF, iteration count, salt format, character sets, and limits. |
+| `generate_password` | required: `site`, `login` (may be empty), `master_password`; optional: `length` 6–35 (16), `counter` ≥ 1 (1), `lowercase` / `uppercase` / `digits` / `symbols` (`true`) | Password text in `content[0].text`, or `isError: true` with a message. |
+| `algorithm_info` | none | JSON summary of the KDF, iteration count, salt format, character sets, and limits. |
 
-Example `tools/call` payload:
+> **Security note:** `master_password` is sent by your MCP client to the local `lesspass-mcp` process over stdio. The server never logs or stores it, but the orchestrating agent sees the argument. Use the desktop app directly when you do not want an agent in the loop.
 
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "method": "tools/call",
-  "params": {
-    "name": "generate_password",
-    "arguments": {
-      "site": "example.org",
-      "login": "contact@example.org",
-      "master_password": "password"
-    }
-  }
-}
+<br>
+
+---
+
+## Desktop Integration
+
+LessPass Native behaves like a regular single-window app on every desktop, not a background daemon.
+
+| Platform | Taskbar / Dock | Menu bar | Tray / status item |
+| :--- | :--- | :--- | :--- |
+| **Windows** | Taskbar button and Alt+Tab entry with the orange key icon, even from `cargo run` | Win32 menu bar: **Password**, **File** | Notification-area icon with *Show* / *Quit* |
+| **macOS** | Regular Dock app with the app icon | Native App/Edit/Window menus plus **Password** | Menu-bar status item using the tinted key template |
+| **Linux** | Window icon on X11 and Wayland | Global menu over D-Bus where supported | StatusNotifier tray icon |
+
+Menus and shortcuts:
+
+- **Password › Generate Password** — `Ctrl+Enter` (`⌘↩` on macOS)
+- **Password › Copy Password** — `Shift+Ctrl+C` (`⇧⌘C` on macOS)
+- **File › Quit LessPass Native** — `Ctrl+Q` on Windows/Linux; macOS uses the standard app-menu Quit (`⌘Q`)
+
+> Clicking the tray/status icon opens or focuses the window; its menu offers *Show* and *Quit*. Closing the window quits the app. On Linux without a StatusNotifier host the tray logs a warning and the app keeps running. Headless runs (`--snap`, `--script`, etc.) skip the tray entirely.
+
+<br>
+
+---
+
+## Package Native Apps
+
+[`rune.toml`](rune.toml) carries the bundle metadata (name, id `dev.prama.lesspassnative`, icon, category). Install the Rune CLI at the same pinned revision and run it on each target host:
+
+```bash
+# Install the matching Rune CLI
+cargo install --git https://github.com/anomalyco/rune --rev 5ceff9cc8bf3e7cce1610986cfce0f14e1dee549 rune-cli
+
+# From the repository root, on Windows, Linux, or macOS
+rune bundle
 ```
 
-Response text: `WHLpUL)e00[iHR+w`.
+| Host | Available formats |
+| :--- | :--- |
+| **Windows** | Portable app directory, `.zip`, setup `.exe`, `.msix` |
+| **Linux** | FHS directory, `.tar.gz`, `.deb`, `.AppImage` |
+| **macOS** | `.app`, `.app.zip`, `.dmg` |
 
-> **Security note for MCP use:** the `master_password` argument is sent by the MCP client to the local `lesspass-mcp` process over stdio. The server never logs, stores, or transmits it, but the client/agent orchestrating the call sees the argument. Use the desktop app directly when you do not want an agent in the loop.
+> Linux runtime needs `libxkbcommon0` and `libwayland-client0` (plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` on X11 or software Vulkan setups). The MCP server is a separate binary: ship `lesspass-mcp` alongside the app.
 
-## The algorithm in 30 seconds
+<br>
+
+---
+
+## How It Derives the Password
 
 Given `site`, `login`, `master_password`, `counter`, `length`, and the enabled character classes:
 
-1. `salt = site + login + format!("{counter:x}")` (lowercase hex, no leading zeros).
+1. `salt = site + login + lowercase_hex(counter)` — no leading zeros.
 2. `entropy = hex(PBKDF2-HMAC-SHA256(master_password, salt, 100_000, 32 bytes))`.
-3. Interpret `entropy` as a big integer. Repeatedly divide by the combined character-set length, taking remainders as password characters until `length - rules` characters are produced.
-4. From the remaining quotient, take one character per enabled class.
-5. Insert those class characters pseudo-randomly into the generated string using the remaining quotient divisions.
+3. Interpret `entropy` as a big integer; repeatedly divide by the combined character-set size, taking remainders as characters until `length - classes` characters exist.
+4. Take one character per enabled class from the remaining quotient and insert those characters pseudo-randomly into the result.
 
-Identical inputs always produce identical output, so changing `counter` is how you rotate a password for the same site/login. Verification vectors live in [`crates/lesspass-core/src/lib.rs`](crates/lesspass-core/src/lib.rs).
+Identical inputs always produce identical output, so incrementing **Counter** is how you rotate a password for the same site and login. Reference vectors and edge-case tests live in [`crates/lesspass-core/src/lib.rs`](crates/lesspass-core/src/lib.rs).
 
-## Project layout
+<br>
 
-```text
-lesspass-native/
-├─ Cargo.toml                  # Workspace: pins Rune rev + required [patch.crates-io] entries
-├─ rune.toml                   # `rune bundle` metadata (name, id, icon, category)
-├─ assets/                     # Rust-orange key icon (SVG + PNGs), macOS tray template, screenshot
-├─ crates/
-│  ├─ lesspass-core/           # LessPass v2 algorithm + tests (reference vectors)
-│  ├─ lesspass-mcp/            # MCP stdio server: lib.rs (protocol), main.rs, tests/protocol.rs
-│  └─ lesspass-app/            # Rune desktop app (`lesspass-native` binary)
-└─ .github/workflows/ci.yml    # Tests core+MCP; cargo check app on Windows/Linux/macOS
-```
+---
 
-## Development
+## Reference & Development
 
-```bash
-# Fast: algorithm + MCP protocol tests (no Rune compile)
-cargo test -p lesspass-core -p lesspass-mcp
+| Command | Purpose |
+| :--- | :--- |
+| `cargo run -p lesspass-native` | Launch the desktop app |
+| `cargo run -p lesspass-mcp` | Run the MCP stdio server |
+| `cargo test -p lesspass-core -p lesspass-mcp` | Algorithm + protocol tests without compiling Rune |
+| `cargo test --workspace` | Everything, including headless Rune UI tests |
+| `cargo run -p lesspass-native -- --snap shot.png --scene filled --settle` | Render a deterministic PNG without a window |
+| `cargo run -p lesspass-native -- --tree tree.json --scene filled --settle` | Dump the element and accessibility tree |
 
-# Full: includes Rune headless UI tests
-cargo test --workspace
+Snapshot scenes: `default`, `filled`, `copied`, `error`. Headless rendering is provided by Rune's tooling feature, which is enabled in this crate.
 
-# Compile-check the desktop app
-cargo check -p lesspass-native
-```
+Rune is pinned to revision `5ceff9cc8bf3e7cce1610986cfce0f14e1dee549` on the `dev` branch. Cargo does not inherit `[patch.crates-io]` from a git dependency, so the `wgpu`, `wgpu-hal`, and `naga` patches in the root `Cargo.toml` must stay in lockstep with `crates/rune/Cargo.toml` at that revision. To bump Rune, update every `rev =` in the root manifest together, adjust the feature list in [`crates/lesspass-app/Cargo.toml`](crates/lesspass-app/Cargo.toml), and run `cargo check --workspace`.
 
-Rune is pinned to revision `6b841d5394d7a07c0e3fc25b37ca02dbd5ee43ec` on the `dev` branch. Cargo does not inherit `[patch.crates-io]` from a git dependency, so the `wgpu`, `wgpu-hal`, and `naga` patches in the root `Cargo.toml` must stay in lockstep with `crates/rune/Cargo.toml` at that revision. To bump Rune, update every `rev =` in the root manifest together and run `cargo check --workspace`.
+CI runs the core and MCP tests on Ubuntu and `cargo check -p lesspass-native` on Ubuntu, Windows, and macOS.
 
-## Credits & license
+<br>
+
+---
+
+## Credits & License
 
 - Algorithm and compatibility target: [LessPass](https://github.com/lesspass/lesspass) by Guillaume Vincent, GPL-3.0.
 - Original inline-field LessPass reimplementation: [Better LessPass](https://github.com/PramaAditya/better-lesspass) by Prama Aditya, GPL-3.0.
 - Native UI framework: [Rune](https://github.com/anomalyco/rune) by Anomaly, MIT.
-- Icon: recolored from Better LessPass to Rust orange (`#CE422B`).
+- Icon: the Better LessPass key, recolored to Rust orange (`#CE422B`).
 
-LessPass Native is licensed under the **GNU General Public License v3.0 or later** — see [`LICENSE`](LICENSE).
+<p align="center">
+  <a href="https://github.com/PramaAditya/lesspass-native">Source</a> · <a href="https://github.com/PramaAditya/lesspass-native/issues">Issues</a> · <a href="https://github.com/lesspass/lesspass">LessPass upstream</a>
+</p>
+
+<p align="center">
+  <sub>GNU General Public License v3.0 or later — see <a href="LICENSE">LICENSE</a>.</sub>
+</p>

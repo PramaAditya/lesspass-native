@@ -13,7 +13,9 @@ path = "src/main.rs"
 
 [dependencies]
 lesspass-core = { workspace = true }
-rune = { workspace = true, default-features = true }
+# Keep Rune's default desktop backends intact; `tooling` makes `--snap`, `--tree`, and the other
+# headless flags available in release builds too (debug builds include them with `json`).
+rune = { workspace = true, features = ["tooling"] }
 
 [features]
 hot = ["rune/hot"]
