@@ -150,6 +150,16 @@ rune bundle
 
 > Linux runtime needs `libxkbcommon0` and `libwayland-client0` (plus `libxkbcommon-x11-0` and `mesa-vulkan-drivers` on X11 or software Vulkan setups). The MCP server is a separate binary: ship `lesspass-mcp` alongside the app.
 
+### Automatic releases
+
+Pushing a semver tag such as `v0.1.0` runs [`.github/workflows/release.yml`](.github/workflows/release.yml), which builds and attaches these assets to the GitHub Release:
+
+- **Windows** — portable `.zip` and self-extracting `-setup.exe` (per-user install under `%LOCALAPPDATA%\Programs\LessPass Native`, Start menu shortcut, Apps & features entry, `--uninstall`, and `--quiet --no-launch`)
+- **Linux** — `.tar.gz` and `.deb`
+- **macOS (Apple Silicon)** — `.app.zip` and `.dmg` (ad-hoc signed by default; use `--sign-identity` locally for a Developer ID build)
+
+Each platform also ships its `lesspass-mcp-<platform>` stdio server binary in the same release.
+
 <br>
 
 ---

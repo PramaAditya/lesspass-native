@@ -17,5 +17,14 @@ lesspass-core = { workspace = true }
 # headless flags available in release builds too (debug builds include them with `json`).
 rune = { workspace = true, features = ["tooling"] }
 
+[target.'cfg(target_os = "windows")'.dependencies]
+# Provides the `RNWINSETUP_V1` self-extracting installer hook used by `rune bundle --format win-setup`
+# (per-user install, Start menu shortcut, Apps & features entry, `--uninstall`).
+rune-update = { workspace = true, default-features = false, features = ["win-install"] }
+
+[build-dependencies]
+# Embeds the app icon, manifest, and version info into the Windows executable via build.rs.
+rune-update = { workspace = true, default-features = false, features = ["win-resources"] }
+
 [features]
 hot = ["rune/hot"]

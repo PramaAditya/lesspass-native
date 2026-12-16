@@ -875,7 +875,33 @@ fn install_tray(handle: AppHandle<State>) {
     }
 }
 
+/// Windows installer specification for the `RNWINSETUP_V1` setup executable: installs per-user to
+/// `%LOCALAPPDATA%\Programs\LessPass Native`, creates the Start menu shortcut, registers
+/// Apps & features, and handles `--uninstall`.
+#[cfg(target_os = "windows")]
+fn windows_installer_spec() -> rune_update::win_install::ProductSpec {
+    rune_update::win_install::ProductSpec::new(
+        "LessPass Native",
+        APP_ID,
+        "lesspass-native.exe",
+        env!("CARGO_PKG_VERSION"),
+    )
+    .with_folder("LessPass Native")
+    .with_shortcut_basename("LessPass Native")
+    .with_publisher("Prama Aditya Putra")
+    .with_homepage("https://github.com/PramaAditya/lesspass-native")
+    .with_scheme("")
+}
+
 fn main() {
+    // Must run before window/icon initialization: handles setup.exe overlay installation,
+    // `--install-windows`, and `--uninstall` and returns immediately on a normal launch.
+    #[cfg(target_os = "windows")]
+    rune_update::win_install::run_if_asked_with_product(
+        || Some(windows_installer_spec()),
+        || None,
+    );
+
     // Windows taskbar/Alt+Tab and the macOS Dock use this icon even when running unbundled
     // from Cargo; packaged builds also embed the same artwork via rune.toml.
     if let Err(err) = rune::set_app_icon(APP_ICON_PNG) {
