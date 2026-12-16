@@ -45,6 +45,24 @@ It ships as one workspace with three pieces:
 - **MCP support** — run the bundled `lesspass-mcp` binary as an MCP stdio server. Two tools: `generate_password` (all LessPass options, defaults `length=16`, `counter=1`, all classes on) and `algorithm_info`.
 - **Zero telemetry** — no analytics, no update pings, no network code in any crate.
 
+## Desktop integration
+
+LessPass Native behaves like a regular native app on all three platforms:
+
+| Platform | What you get |
+| :--- | :--- |
+| **Windows** | Taskbar button and Alt+Tab entry with the Rust-orange key icon (set before the window opens, so it works from `cargo run` too), a Win32 menu bar with **Password** and **File**, and a notification-area tray icon with *Show* / *Quit*. |
+| **macOS** | Regular Dock app with its icon, the native menu bar (standard App/Edit/Window menus plus a **Password** menu), and a menu-bar status item using the tinted key template. |
+| **Linux** | Window icon on X11/Wayland, global menu export over D-Bus where the desktop supports it (KDE Plasma, etc.), and a StatusNotifier tray icon. |
+
+Menus and shortcuts:
+
+- **Password › Generate Password** — `Ctrl+Enter` (`⌘↩` on macOS)
+- **Password › Copy Password** — `Shift+Ctrl+C` (`⇧⌘C` on macOS)
+- **File › Quit LessPass Native** — `Ctrl+Q` on Windows/Linux (macOS uses the standard app-menu Quit with `⌘Q`)
+
+The tray/status icon opens/focuses the window on primary click and offers *Show* and *Quit* in its menu. Closing the window still quits the app, so the tray is a quick-access surface while the app runs rather than a background daemon. On Linux without a StatusNotifier host the tray simply reports unavailable and the app keeps running; headless snapshot runs (`--snap`, `--script`, etc.) skip the tray entirely.
+
 ## Run from source
 
 Requires Rust (`stable`, edition 2024). First build compiles Rune from its pinned git revision, so give it a few minutes.
@@ -160,7 +178,7 @@ Identical inputs always produce identical output, so changing `counter` is how y
 lesspass-native/
 ├─ Cargo.toml                  # Workspace: pins Rune rev + required [patch.crates-io] entries
 ├─ rune.toml                   # `rune bundle` metadata (name, id, icon, category)
-├─ assets/                     # Rust-orange key icon (SVG + PNGs) and app screenshot
+├─ assets/                     # Rust-orange key icon (SVG + PNGs), macOS tray template, screenshot
 ├─ crates/
 │  ├─ lesspass-core/           # LessPass v2 algorithm + tests (reference vectors)
 │  ├─ lesspass-mcp/            # MCP stdio server: lib.rs (protocol), main.rs, tests/protocol.rs

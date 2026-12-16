@@ -5,13 +5,24 @@
 
 #![forbid(unsafe_code)]
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use lesspass_core::{DEFAULT_COUNTER, DEFAULT_LENGTH, MAX_LENGTH, MIN_LENGTH, Profile};
 use rune::tok::{self, Theme, motion, radius, type_};
 use rune::{
-    AppSpec, Color, Cx, El, TextEdit, TextStyle, Tx, col, el, row, text, text_input,
+    App, AppHandle, AppSpec, Color, Cx, El, MenuItem, Shortcut, TextEdit, TextStyle, Tray,
+    TrayError, TrayEvent, TrayIcon, TrayItem, TraySpec, Tx, WindowHandle, col, el, row, text,
+    text_input,
 };
+
+const APP_ID: &str = "dev.prama.lesspassnative";
+const APP_ICON_PNG: &[u8] = include_bytes!("../../../assets/icon-256.png");
+const TRAY_ICON_16_PNG: &[u8] = include_bytes!("../../../assets/icon-16.png");
+const TRAY_ICON_32_PNG: &[u8] = include_bytes!("../../../assets/icon-32.png");
+#[cfg(target_os = "macos")]
+const MAC_TRAY_TEMPLATE_PNG: &[u8] = include_bytes!("../../../assets/tray-template.png");
 
 const RUST_ORANGE: u32 = 0xCE_422B;
 const RUST_ORANGE_HOVER: u32 = 0xDD_58_3E;
@@ -84,6 +95,7 @@ struct State {
     error: Option<String>,
     copied: bool,
     copied_at: Option<Instant>,
+    tray: Option<Tray>,
 }
 
 impl Default for State {
@@ -103,6 +115,7 @@ impl Default for State {
             error: None,
             copied: false,
             copied_at: None,
+            tray: None,
         }
     }
 }
@@ -769,8 +782,106 @@ fn scene_error(s: &mut State) {
     s.generate();
 }
 
+fn shortcut(spec: &str) -> Shortcut {
+    spec.parse().expect("menu shortcut must parse")
+}
+
+/// Native application menu bar items. On macOS they extend the process menu bar (Rune keeps
+/// the standard App/Edit/Window items); on Windows they attach a Win32 menu bar to the window;
+/// on Linux they export through the desktop's global menu host when one is running.
+fn password_menu_items() -> Vec<MenuItem<State>> {
+    vec![
+        MenuItem::new("Generate Password", |s: &mut State, _: &mut Tx| s.generate())
+            .id("password-generate")
+            .menu("Password")
+            .key_equivalent(shortcut("mod+enter")),
+        MenuItem::new("Copy Password", |s: &mut State, tx: &mut Tx| copy_password(s, tx))
+            .id("password-copy")
+            .menu("Password")
+            .key_equivalent(shortcut("shift+mod+c")),
+    ]
+}
+
+/// Windows and Linux do not have a default macOS-style app menu with Quit, so give the Win32
+/// menu bar a File › Quit item (macOS keeps the standard Quit in the application menu).
+#[cfg(not(target_os = "macos"))]
+fn file_menu_items() -> Vec<MenuItem<State>> {
+    vec![
+        MenuItem::new("Quit LessPass Native", |_: &mut State, tx: &mut Tx| tx.quit())
+            .id("file-quit")
+            .menu("File")
+            .key_equivalent(shortcut("mod+q")),
+    ]
+}
+
+/// System tray / menu bar extra icon: template key on macOS (tinted by the menu bar), orange
+/// key at 16px and 32px on Windows/Linux.
+fn tray_icon() -> Result<TrayIcon, TrayError> {
+    #[cfg(target_os = "macos")]
+    {
+        let one = TrayIcon::from_png_resized(MAC_TRAY_TEMPLATE_PNG, 22)?;
+        let two = TrayIcon::from_png_resized(MAC_TRAY_TEMPLATE_PNG, 44)?;
+        Ok(one.with_representation(two).template(true))
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        let big = TrayIcon::from_png_resized(TRAY_ICON_32_PNG, 32)?;
+        let small = TrayIcon::from_png_resized(TRAY_ICON_16_PNG, 16)?;
+        Ok(big.with_representation(small))
+    }
+}
+
+fn tray_menu_items() -> Vec<TrayItem> {
+    vec![
+        TrayItem::action("show", "Show LessPass Native"),
+        TrayItem::Separator,
+        TrayItem::action("quit", "Quit LessPass Native"),
+    ]
+}
+
+fn install_tray(handle: AppHandle<State>) {
+    let icon = match tray_icon() {
+        Ok(icon) => icon,
+        Err(err) => {
+            eprintln!("lesspass-native: system tray icon unavailable: {err}");
+            return;
+        }
+    };
+    let spec = TraySpec::new(APP_ID, "LessPass Native", icon)
+        .tooltip("LessPass Native — deterministic passwords, offline")
+        .menu(tray_menu_items());
+
+    let event_handle = handle.clone();
+    match Tray::new(spec, move |event: TrayEvent| match event {
+        TrayEvent::Activate { token } => {
+            if let Some(token) = token {
+                event_handle.activate(token);
+            } else {
+                event_handle.open();
+            }
+        }
+        TrayEvent::Menu(id) => match id.as_str() {
+            "show" => event_handle.open(),
+            "quit" => event_handle.quit(),
+            _ => {}
+        },
+        _ => {}
+    }) {
+        // Dropping a Tray removes its icon, so the app state owns the handle for its lifetime.
+        Ok(tray) => handle.update(move |s: &mut State, _: &mut Tx| s.tray = Some(tray)),
+        Err(err) => eprintln!("lesspass-native: system tray unavailable: {err}"),
+    }
+}
+
 fn main() {
-    rune::run(AppSpec::<State> {
+    // Windows taskbar/Alt+Tab and the macOS Dock use this icon even when running unbundled
+    // from Cargo; packaged builds also embed the same artwork via rune.toml.
+    if let Err(err) = rune::set_app_icon(APP_ICON_PNG) {
+        eprintln!("lesspass-native: app icon unavailable: {err}");
+    }
+
+    let headless = rune::is_headless();
+    let spec = AppSpec::<State> {
         scenes: &[
             ("default", |_| {}),
             ("filled", scene_filled),
@@ -780,7 +891,27 @@ fn main() {
         min_size: Some((400.0, 640.0)),
         poll: Some(poll),
         ..AppSpec::new("LessPass Native", (460.0, 720.0), State::default, view)
+    };
+
+    let mut app = App::new(spec);
+    for item in password_menu_items() {
+        app = app.menu_item(item);
+    }
+    #[cfg(not(target_os = "macos"))]
+    for item in file_menu_items() {
+        app = app.menu_item(item);
+    }
+
+    let ready_handle = app.handle();
+    let tray_installed = Arc::new(AtomicBool::new(false));
+    app = app.on_ready(move |_: &WindowHandle| {
+        if headless || tray_installed.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        install_tray(ready_handle.clone());
     });
+
+    app.run();
 }
 
 #[cfg(test)]
@@ -794,6 +925,14 @@ mod tests {
             scale: 1.0,
         };
         Runtime::new(State::default(), view, (460.0, 720.0), env)
+    }
+
+    #[test]
+    fn embedded_app_and_tray_icons_decode() {
+        tray_icon().expect("platform tray icon decodes");
+        TrayIcon::from_png_resized(include_bytes!("../../../assets/tray-template.png"), 22)
+            .expect("macOS tray template decodes");
+        TrayIcon::from_png_resized(APP_ICON_PNG, 256).expect("app icon decodes");
     }
 
     #[test]
