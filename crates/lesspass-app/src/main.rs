@@ -922,6 +922,14 @@ fn main() {
     };
 
     let mut app = App::new(spec);
+    #[cfg(target_os = "windows")]
+    {
+        // Rune's wgpu DX12 path at the pinned revision can hit a device-lost validation error on
+        // some Windows GPUs (`set_bind_group called before set_pipeline`), leaving headless snapshots
+        // blank and logging GPU errors. This form only uses CPU-renderable primitives, so stay on
+        // CpuPainter on Windows for a clean window and reliable snapshots.
+        app = app.cpu_first(rune::CpuFirst::Only);
+    }
     for item in password_menu_items() {
         app = app.menu_item(item);
     }
