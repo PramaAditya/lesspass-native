@@ -1,0 +1,19 @@
+[package]
+name = "lesspass-native"
+description = "LessPass Native — a standalone, offline LessPass v2 desktop app built with Rune"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "lesspass-native"
+path = "src/main.rs"
+
+[dependencies]
+lesspass-core = { workspace = true }
+rune = { workspace = true, default-features = true }
+
+[features]
+hot = ["rune/hot"]

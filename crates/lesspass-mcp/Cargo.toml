@@ -1,0 +1,21 @@
+[package]
+name = "lesspass-mcp"
+description = "Model Context Protocol (MCP) stdio server for LessPass Native"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+
+[lib]
+name = "lesspass_mcp"
+path = "src/lib.rs"
+
+[[bin]]
+name = "lesspass-mcp"
+path = "src/main.rs"
+
+[dependencies]
+lesspass-core = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }

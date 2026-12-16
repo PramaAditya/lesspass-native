@@ -1,0 +1,17 @@
+# Rust build output
+/target/
+
+# Installed / bundled output
+/dist/
+/out/
+*.bundle.json
+
+# Local env / credentials
+.env
+.env.local
+
+# IDEs & OS files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
